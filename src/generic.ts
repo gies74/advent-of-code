@@ -35,6 +35,8 @@ export class Utils {
         const sTime = Date.now();
         const result = processFunc(input, part, example);
         console.log(`Answer part ${part}: ${result} (time elapsed: ${Date.now() - sTime} ms)`);
+        process.exit();
+
         
         year = "2016";
         day = "2";
@@ -211,3 +213,43 @@ export class Utils {
     };       
 
 }
+
+/***
+ * Extension: matrix calculation operators for 2D number arrays
+ */
+declare global {
+    interface Array<T> {
+        scale(scalar: number): Array<Array<number>>;
+        translate(offset: Array<Array<number>>): Array<Array<number>>;
+        mproduct(matrix: Array<Array<number>>): Array<Array<number>>;
+        transpose():Array<Array<number>>;
+    }
+}
+
+Array.prototype.scale = function (this: number[][], scalar: number) {
+    return this.map(r => r.map(e => scalar * e));
+};
+
+Array.prototype.translate = function (this: number[][], offset: number[][]) {
+    return this.map((r,ri) => r.map((e,ei) => e + offset[ri][ei]));
+};
+
+Array.prototype.mproduct = function (this: number[][], matrix: number[][]) {
+    if (this[0].length != matrix.length)
+        throw Error(`Incompatible argument dimensions: ${this[0].length} != ${matrix.length}`);
+    const result = Array(matrix[0].length).fill(null).map(r => Array(this.length).fill(0));
+    return result.map((r,ri) => r.map((_, ei) => {
+        const row = this[ei];
+        const column = matrix.map(ml => ml[ri]);
+        return column.reduce((cum,ce,cei) => {
+            return cum + ce * row[cei];
+        }, 0)
+    }));
+};
+
+Array.prototype.transpose = function (this: number[][]) {
+    const transposer = Utils.multiDimArray(2, this[0].length, coord => coord[0] === coord[1] ? 1 : 0);
+    return this.mproduct(transposer);
+}
+
+export {};
