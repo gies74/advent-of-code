@@ -1,6 +1,6 @@
 /**
  * Advent of Code solution 2022/day22
- * (c) 2022 Gies Bouwman
+ * (c) 2022-2024 Gies Bouwman
  * gies.bouwman@alliander.com
  * All rights reserved.
  */
@@ -9,188 +9,211 @@ import { Part, Utils } from "../../generic";
 
 namespace day22 {
 
-    const turnMatrix = { "R": [[0, 1], [-1, 0]], "L": [[0, -1], [1, 0]], "-": [[1, 0], [0, 1]], "O": [[-1, 0], [0, -1]] };
-    const makeTurn = (dir, facing) => {
-        const matrix = turnMatrix[dir];
-        const newFacing = matrix.map((v, i) => v[0] * facing[0] + v[1] * facing[1]);
-        return newFacing;
-    }
+    const parseInstructions = (line: string) => line.matchAll(/(R|L|\d+)/g);
 
-    const makeSteps = (steps, pos, facing, grid) => {
-        for (var s = 0; s < steps; s++) {
-            let posAhead = [pos[0] + facing[0], pos[1] + facing[1]];
-            if (posAhead[0] < 0 || posAhead[0] === grid.length || posAhead[1] < 0 || posAhead[1] === grid[0].length || grid[posAhead[0]][posAhead[1]] === ' ') {
-                posAhead = pos.slice(0);
-                while (posAhead[0] - facing[0] >= 0 &&
-                    posAhead[0] - facing[0] < grid.length &&
-                    posAhead[1] - facing[1] >= 0 &&
-                    posAhead[1] - facing[1] < grid[0].length &&
-                    grid[posAhead[0] - facing[0]][posAhead[1] - facing[1]] !== ' ') {
-                    // go backwards
-                    posAhead[0] -= facing[0];
-                    posAhead[1] -= facing[1];
-                }
-            }
-            if (grid[posAhead[0]][posAhead[1]] === '#') {
-                break;
-            }
-            if (grid[posAhead[0]][posAhead[1]] !== '.') {
-                throw Error("Cant be");
-            }
-            pos = posAhead;
-        }
-        return pos;
-    }
-
-    const cubeEdges: any[] = [
-        { "y": 0, "xRange": [50, 99], "turn": "R", "yRangeTrans": [150, 199], "xTrans": 0 },     //A
-        { "y": 0, "xRange": [100, 149], "turn": "-", "xRangeTrans": [0, 49], "yTrans": 199 }, //B
-        { "x": 149, "yRange": [0, 49], "turn": "O", "yRangeTrans": [149, 100], "xTrans": 99 }, //C
-        { "x": 50, "yRange": [0, 49], "turn": "O", "yRangeTrans": [149, 100], "xTrans": 0 }, //D
-        { "x": 50, "yRange": [50, 99], "turn": "L", "xRangeTrans": [0, 49], "yTrans": 100 }, //E
-        { "y": 49, "xRange": [100, 149], "turn": "R", "yRangeTrans": [50, 99], "xTrans": 99 }, //F
-        { "y": 149, "xRange": [50, 99], "turn": "R", "yRangeTrans": [150, 199], "xTrans": 49 }, //G
-    ];
-
-    const completeCubeEdges = () => {
-        for (var edge of cubeEdges.slice(0)) {
-            const newEdge = {};
-            for (var prop in edge) {
-                const newProp = /turn/.test(prop) ? "turn" : /Trans/.test(prop) ? prop.replace("Trans", "") : `${prop}Trans`;
-                if (newProp === "turn") {
-                    newEdge["turn"] = { "R": "L", "L": "R", "O": "O", "-": "-" }[edge[prop]];
-                } else {
-                    newEdge[newProp] = edge[prop].length ? edge[prop].slice(0) : edge[prop];                    
-                }
-            }
-            ["xRange", "yRange"].forEach(rng => {
-                if (newEdge[rng] && newEdge[rng][0] > newEdge[rng][1]) {
-                    newEdge[rng].reverse();
-                    if (newEdge["xRangeTrans"])
-                        newEdge["xRangeTrans"].reverse();
-                    else
-                        newEdge["yRangeTrans"].reverse();
-                }
-            })
-            cubeEdges.push(newEdge);
-        }
+    const getDim = (grid: string[]) => {
+        const lineLength = Math.max(...grid.map(l => l.length));
+        if (lineLength / grid.length === .75)
+            return [4, 3, lineLength / 3,];
+        if (grid.length / lineLength === .75)
+            return [3, 4, lineLength / 4,];
+        return [3, 3, lineLength / 3,];
     };
 
-    const getCubeStepAhead = (pos, facing, grid): any[] => {
-        const edge = cubeEdges.find(e => {
-            return e["x"] !== undefined && 
-                pos[1] === e["x"] && 
-                Math.min(...e["yRange"]) <= pos[0] && 
-                pos[0] <= Math.max(...e["yRange"]) && 
-                Math.abs(e["x"] % 50 - (e["x"]+facing[1]+50) % 50) === 49 ||
-            e["y"] !== undefined && 
-                pos[0] === e["y"] && 
-                Math.min(...e["xRange"]) <= pos[1] && 
-                pos[1] <= Math.max(...e["xRange"]) && 
-                Math.abs(e["y"] % 50 - (e["y"]+facing[0]+50) % 50) === 49;
+    class RotatedPlane {
+        plane: CubePlane;
+        // rotations: 0 = no rotation, 1 = 90deg clockwise, 2 = 180deg, 3 = 90deg counter-clockwise
+        rotations: number;
+        constructor(plane: CubePlane, rotations:number = 0) {
+            this.plane = plane;
+            this.rotations = rotations;
+        }
+        toString() {
+            return `${this.plane.name} ${this.rotations}`;
+        }
+    }
+
+    class CubePlane {
+        name: string;
+        topleft: number[];
+        subgrid: string[];
+        neighbours: Partial<Record<string, RotatedPlane>> = {};
+        constructor (name: string, topleft: number[], subgrid: string[]) {
+            this.name = name;
+            this.topleft = topleft;
+            this.subgrid = subgrid;
+        }
+        toString() {
+            return `[${this.name}] ` + Object.entries(this.neighbours).map(([d, rp]) => `${d}: ${rp}`).join("; ");
+        }
+    }
+
+    const buildCube = (grid: string[]): CubePlane[] => {
+        /***
+         * Construct a length 6 array of named cubeplanes, each containing references to their 4 neighbouring
+         * planes and the number of relative rotations.
+         */
+
+        // step 0: initialize helper variables
+        const [dimy, dimx, size] = getDim(grid);
+        const map = Utils.multiDimArray([dimy, dimx], coord => {
+            return ![" ", undefined].includes(grid[coord[0]*size][coord[1]*size]);
         });
-        if (!edge) {
-            return [[pos[0] + facing[0], pos[1] + facing[1]], facing.slice(0)];
+        const letters = "ABCDEF".split("");
+
+        // step 1: create 2D grid with cube planes
+        const cubePlanes: CubePlane[][] = Utils.multiDimArray([map.length, map[0].length], coord => map[coord[0]][coord[1]] ? new CubePlane(letters.shift(), [coord[0]*size, coord[1]*size], grid.slice(coord[0]*size, (coord[0]+1)*size).map(line => line.slice(coord[1] * size, (coord[1] + 1) * size))) : null);
+        
+        // step 2: link cube planes neigbouring at the input flat grid
+        const offsets: Record<string, number[]> = Utils.multiDimOffsets(2, true).reduce((d, e, i) => {
+            d["WNSE"[i]] = e;
+            return d;
+        }, {});
+        cubePlanes.forEach((row, rn) => {
+            row.forEach((plane, cn) => {
+                if (!plane)
+                    return;
+                Object.entries(offsets).forEach(entry => {
+                    const [dy, dx] = [rn + entry[1][0], cn + entry[1][1]];
+                    if (dy < 0 || dy >= cubePlanes.length || dx < 0 || dx >= row.length ||  cubePlanes[dy][dx] === null)
+                        return;
+                    const neighbour = cubePlanes[dy][dx];
+                    plane.neighbours[entry[0]] = new RotatedPlane(neighbour);
+                });
+            });
+        });
+
+        // step 3: link remaining neighbours by deduction
+        const planes = cubePlanes.reduce((arr, prow) => {
+            return arr.concat(...prow.filter(p => !!p));
+        }, []);
+        let progress = true;
+        while (progress) {
+            progress = false;
+            const inferenceDirs = ["WN","NE","ES","SW"];
+            planes.forEach((plane) => {
+                inferenceDirs.forEach((id) => {
+                    const leftPlane = plane.neighbours[id[0]];
+                    const rightPlane = plane.neighbours[id[1]];
+                    if (!leftPlane || !rightPlane)
+                        return;
+                    const rightsSide = "NESW"[("NESW".indexOf(id[0]) - rightPlane.rotations + 4) % 4];
+                    const leftsSide = "NESW"[("NESW".indexOf(id[1]) - leftPlane.rotations + 4) % 4];
+                    if (leftPlane.plane.neighbours[leftsSide] === undefined) {
+                        leftPlane.plane.neighbours[leftsSide] = new RotatedPlane(rightPlane.plane, (rightPlane.rotations - leftPlane.rotations - 1 + 4) % 4);
+                        rightPlane.plane.neighbours[rightsSide] = new RotatedPlane(leftPlane.plane, (leftPlane.rotations - rightPlane.rotations + 1 + 4) % 4);
+                        progress = true;
+                    }
+                });
+            });
         }
-        const posAhead = Array(2);
-        if (edge["x"] !== undefined) {
-
-            posAhead[0] = edge.yTrans !== undefined ? edge.yTrans : edge.yRangeTrans[1] > edge.yRangeTrans[0] ? edge.yRangeTrans[0] + (pos[0] - edge.yRange[0]) : edge.yRangeTrans[0] - (pos[0] - edge.yRange[0]);
-            posAhead[1] = edge.xTrans !== undefined ? edge.xTrans : edge.xRangeTrans[1] > edge.xRangeTrans[0] ? edge.xRangeTrans[0] + (pos[0] - edge.yRange[0]) : edge.xRangeTrans[1] - (pos[1] - edge.yRange[0]);
-
-        } else {
-
-            posAhead[0] = edge.yTrans !== undefined ? edge.yTrans : edge.yRangeTrans[1] > edge.yRangeTrans[0] ? edge.yRangeTrans[0] + (pos[1] - edge.xRange[0]) : edge.yRangeTrans[0] - (pos[0] - edge.xRange[0]);
-            posAhead[1] = edge.xTrans !== undefined ? edge.xTrans : edge.xRangeTrans[1] > edge.xRangeTrans[0] ? edge.xRangeTrans[0] + (pos[1] - edge.xRange[0]) : edge.xRangeTrans[1] - (pos[1] - edge.xRange[0]);
-
-        }
-        const facingAhead = makeTurn(edge["turn"], facing);
-        return[posAhead, facingAhead];
+        return planes;
     }
 
+    class Cursor {
+        plane: CubePlane;
+        pos: Array<number>;
+        facing: Array<number>;
+        constructor(plane: CubePlane, pos: Array<number>, facing: Array<number>) {
+            this.plane = plane;
+            this.pos = pos;
+            this.facing = facing;
+        }
+        get gridSize(): number {
+            return this.plane.subgrid.length;
+        }
+    }
 
-    const makeCubeSteps = (steps, pos, facing, grid) => {
+    const scoutPlane = (cursor: Cursor, side: string): Cursor => {
+        const sideRotPlane = cursor.plane.neighbours[side];
+        if (!sideRotPlane)
+            throw "??";
+        let dpos = [[(cursor.pos[0] + cursor.facing[0] + cursor.gridSize) % cursor.gridSize, (cursor.pos[1] + cursor.facing[1] + cursor.gridSize) % cursor.gridSize]];
+        const translator = [[-1 * (cursor.gridSize-1) / 2, -1 * (cursor.gridSize-1) / 2]];
+        dpos = dpos.translate(translator);
+        let dfacing = [cursor.facing.slice(0)];        
+        const rotator = [[0, 1], [-1, 0]];
+        for (let i=0; i<sideRotPlane.rotations; i++) {
+            dfacing = dfacing.mproduct(rotator).transpose();
+            dpos = dpos.mproduct(rotator).transpose();
+        }
+        dpos = dpos.translate(translator.scale(-1));
+        return new Cursor(sideRotPlane.plane, dpos[0], dfacing[0]);
+    }
 
-        for (var s = 0; s < steps; s++) {
-            const [posAhead, facingAhead] = getCubeStepAhead(pos, facing, grid);
-            if (grid[posAhead[0]][posAhead[1]] === '#') {
+    const setSteps = (cursor: Cursor, steps: number) => {
+        if (steps === 0)
+            return;
+        let dpos = [cursor.pos[0] + cursor.facing[0], cursor.pos[1] + cursor.facing[1]];
+        let dfacing = cursor.facing;
+        let dplane = cursor.plane;
+        if (dpos.some(p => [-1, cursor.gridSize].includes(p)))
+        {
+            let side: string;
+            if (dpos[0] === -1) {
+                side = "N";
+            } else if (dpos[0] === cursor.gridSize) {
+                side = "S";
+            } else if (dpos[1] === -1) {
+                side = "W";
+            } else {
+                side = "E";
+            }
+            const precursor = scoutPlane(cursor, side);
+            dpos = precursor.pos;
+            dfacing = precursor.facing;
+            dplane = precursor.plane;
+        }
+        if (dplane.subgrid[dpos[0]][dpos[1]] === "#")
+            return;
+        cursor.plane = dplane;
+        cursor.facing = dfacing;
+        cursor.pos = dpos;
+        setSteps(cursor, steps-1);
+    }
+
+    const cubeWalk = (cursor: Cursor, instruction: string) => {
+        switch (instruction) {
+            case "R":
+                cursor.facing = [cursor.facing].mproduct([[0, -1], [1, 0]]).transpose()[0];
                 break;
-            }
-            if (grid[posAhead[0]][posAhead[1]] !== '.') {
-                throw Error("Cant be");
-            }
-            pos = posAhead;
-            facing = facingAhead;
+            case "L":
+                cursor.facing = [cursor.facing].mproduct([[0, 1], [-1, 0]]).transpose()[0];
+                break;
+            default:
+                const steps = parseInt(instruction);
+                setSteps(cursor, steps);
         }
-        return [pos, facing];
     }
-
-
 
     Utils.main(
         /**
          * Main entry point of this day's code
          * @param input this day's input
          * @param part report answer for either part one or two
+         * @param example example number (where 0 means: input containss actual puzzle input)
          * @returns sought answer of given puzzle part
          */
-        (input: string[], part: Part) => {
+        (input: string[], part: Part, example: number = 0) => {
 
-            completeCubeEdges();
+            const chunks = Utils.splitInput(input);
+            const cube = buildCube(chunks[0]);
 
-            var chunks = Utils.splitInput(input);
+            const cursor = new Cursor(cube[0], [0 ,0], [0, 1]);
 
-            const grid = Array(chunks[0].length).fill(0).map(() => Array(Math.max(...chunks[0].map(l => l.length))).fill(' '));
-            let pos = [];
-            let facing = [0, 1];
+            const instructions = Array.from(parseInstructions(chunks[1][0])).map(v => v[0]);
+            instructions.forEach(instruction => {
+                cubeWalk(cursor, instruction);
+            });
 
-            chunks[0].map((line, li) => line.split('').forEach((c, ci) => {
-                grid[li][ci] = c;
-                if (c !== ' ' && !pos.length) {
-                    pos = [li, ci];
-                }
-            }));
+            const facingNum = cursor.facing[1] === 1 ? 0 : cursor.facing[0] === 1 ? 1 : cursor.facing[1] === -1 ? 2 : 3;
+            const answer = 1000 * (cursor.plane.topleft[0] + cursor.pos[0] + 1) + 4 * (cursor.plane.topleft[1] + cursor.pos[1] + 1) + facingNum;
+            return answer;
 
-            const pat = /^(\d+)([RL])/;
-            let matches;
-            while (matches = chunks[1][0].match(pat)) {
-                const steps = parseInt(matches[1]);
-                const turn = matches[2];
-                chunks[1][0] = chunks[1][0].replace(new RegExp(`^${steps}${turn}`), '');
-                if (part === Part.One) {
-                    pos = makeSteps(steps, pos, facing, grid);
-                } else {
-                    try {
-                        [pos, facing] = makeCubeSteps(steps, pos, facing, grid);
-                    } catch (err) {
-                        
-                        const breakhere = `${steps}${turn}`;
-
-                    }
-                }
-                facing = makeTurn(turn, facing);
-                var breakhere = 1;
-
-            }
-
-            const finalSteps = parseInt(chunks[1][0]);
-
-            if (part === Part.One) {
-                pos = makeSteps(finalSteps, pos, facing, grid);
-            } else {
-                [pos, facing] = makeCubeSteps(finalSteps, pos, facing, grid);
-
-            }
-
-            const facingValue = facing[0] === 0 && facing[1] === 1 ? 0 :
-                facing[0] === 1 && facing[1] === 0 ? 1 :
-                    facing[0] === 0 && facing[1] === -1 ? 2 : 3;
-            
-            return 1000 * (pos[0] + 1) + 4 * (pos[1] + 1) + facingValue;
-
-        }, "2022", "day22",
+        }, "2022", "day22", 
         // set this switch to Part.Two once you've finished part one.
-        Part.Two,
-        // set this to N > 0 in case you created a file called input_exampleN.txt in folder data/YEAR/dayDAY
-        0);
+        Part.Two, 
+        // set this to N > 0 in case you created a file called input_exampleN.txt in folder data/YEAR/DAY
+        0
+    );
 }

@@ -20,6 +20,7 @@ namespace day09 {
         (input: string[], part: Part, example: number = 0) => {
 
             const coords = input.map(l => l.split(",").map(nm => parseInt(nm)));
+
             let largest = Number.MIN_SAFE_INTEGER;
             let li, lj;
             for (let i=0;i<coords.length-1;i++) {
@@ -39,6 +40,6 @@ namespace day09 {
         // set this switch to Part.Two once you've finished part one.
         Part.One, 
         // set this to N > 0 in case you created a file called input_exampleN.txt in folder data/YEAR/DAY
-        0
+        1
     );
 }
