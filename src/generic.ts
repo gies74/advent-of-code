@@ -7,7 +7,7 @@ import { HttpsProxyAgent } from 'https-proxy-agent';
 const agent = process.env["HTTPS_PROXY"] ? new HttpsProxyAgent(process.env["HTTPS_PROXY"]) : null;
 
 export class Settings {
-    public static readonly YEAR = 2025;
+    public static readonly YEAR = 2022;
 }
 
 export enum Part {
