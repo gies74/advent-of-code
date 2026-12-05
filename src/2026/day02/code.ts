@@ -43,7 +43,6 @@ namespace day02 {
                 elts.sort((c1,c2) => c1 === "r" ? -1 : c2 === "r" ? 1 : c1 === "v" ? -1 : c2 === "v" ? 1 : c1 === "b" ? -1 : c2 === "b" ? 1 : c1 === "g" ? -1 : c2 === "g" ? 1 : c1 === "y" ? -1 : 1);
                 line = elts.join("");
             }
-            console.log(line);
 
             return countSteps(line); 
 

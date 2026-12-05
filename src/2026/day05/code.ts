@@ -15,34 +15,34 @@ namespace day05 {
 
     class ReplaceOperator implements Executor {
 
-        fromDigit: RegExp;
-        toDigit: string;
+        operand1: RegExp;
+        operand2: string;
         constructor(button:string) {
-            this.fromDigit = new RegExp(button[0], "g");
-            this.toDigit = button[3];
+            this.operand1 = new RegExp(button[0], "g");
+            this.operand2 = button[3];
         }
 
         process(input: number): number {
-            const out = parseInt(String(input).replace(this.fromDigit, this.toDigit));
+            const out = parseInt(String(input).replace(this.operand1, this.operand2));
             return out;
         }
 
     }
 
-    class AppendNumberOperator implements Executor {
+    class AppendOperator implements Executor {
 
-        appendDigit: number;
+        operand: number;
         part: Part;
         constructor(button:string, part: Part) {
-            this.appendDigit = parseInt(button);
+            this.operand = parseInt(button);
             this.part = part;
         }
 
         process(input: number): number {
             if (input === 0) {
-                return this.appendDigit;
+                return this.operand;
             }
-            const out = parseInt(`${input}${this.appendDigit}`);
+            const out = parseInt(`${input}${this.operand}`);
             if (this.part === Part.Two && out.toString().length > 4)
                 return input;
             return out;
@@ -52,15 +52,15 @@ namespace day05 {
 
     class MultiplyOperator implements Executor {
 
-        factor: number;
+        operand: number;
         part: Part;
         constructor(button:string, part: Part) {
-            this.factor = parseInt(button[1]);
+            this.operand = parseInt(button[1]);
             this.part = part;
         }
 
         process(input: number): number {
-            const out = input * this.factor;
+            const out = input * this.operand;
             if (this.part === Part.Two && out.toString().length > 4)
                 return input;
             return out;
@@ -70,13 +70,13 @@ namespace day05 {
 
     class DivideOperator implements Executor {
 
-        quotient: number;
+        operand: number;
         constructor(button:string) {
-            this.quotient = parseInt(button[1]);
+            this.operand = parseInt(button[1]);
         }
 
         process(input: number): number {
-            const out = Math.floor(input / this.quotient);
+            const out = Math.floor(input / this.operand);
             return out;
         }
 
@@ -120,7 +120,7 @@ namespace day05 {
                 continue;
             }
             if (/^\d$/.test(opStr)) {
-                operators.push(new AppendNumberOperator(opStr, part));
+                operators.push(new AppendOperator(opStr, part));
                 continue;
             }
             if (/^\*\d$/.test(opStr)) {
@@ -148,8 +148,7 @@ namespace day05 {
         const nums = [...numbers];
         for (var num of nums) {
             for (var operator of operators) {
-                const backtrack = operator.process(num);
-                numbers.add(backtrack);
+                numbers.add(operator.process(num));
             }
         }
     }
@@ -177,10 +176,7 @@ namespace day05 {
                 }
             }
 
-            const reachArr = [...reachable];
-            reachArr.sort((a,b) => a - b);
-
-            return Utils.sum(reachArr);
+            return Utils.sum([...reachable]);
 
         }, "2026", "day05", 
         // set this switch to Part.Two once you've finished part one.
