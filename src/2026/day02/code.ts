@@ -40,7 +40,7 @@ namespace day02 {
             let line = input[0];
             if (part === Part.Two) {
                 const elts = line.split("");
-                elts.sort((c1,c2) => c1 === "v" ? -1 : c2 === "v" ? 1 : c1 === "b" ? -1 : c2 === "b" ? 1 : c1 === "g" ? -1 : c2 === "g" ? 1 : c1 === "y" ? -1 : c2 === "y" ? 1 : c1 === "o" ? -1 : 1);
+                elts.sort((c1,c2) => c1 === "r" ? -1 : c2 === "r" ? 1 : c1 === "v" ? -1 : c2 === "v" ? 1 : c1 === "b" ? -1 : c2 === "b" ? 1 : c1 === "g" ? -1 : c2 === "g" ? 1 : c1 === "y" ? -1 : 1);
                 line = elts.join("");
             }
             console.log(line);
