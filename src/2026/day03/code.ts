@@ -39,7 +39,7 @@ namespace day03 {
                             for (var x=0; x < k;x++) {
                                 if (i+k+x >= grid.length || j-x < 0)
                                     continue;
-                                cntRotSquare += grid[i+k-x][j-x] === "#" && grid[i+x][j+k-x] === "#" && grid[i+k+x][j+k-2 * x] === "#" ? 1 : 0;
+                                cntRotSquare += grid[i+k-x][j-x] === "#" && grid[i+x][j+k-x] === "#" && grid[i+k][j+k-2 * x] === "#" ? 1 : 0;
                             }
                         }
                     }
